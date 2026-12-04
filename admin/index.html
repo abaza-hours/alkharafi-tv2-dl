@@ -38,7 +38,7 @@ function render(){const q=(document.getElementById('q').value||'').toLowerCase()
   (l.plan=='year'&&l.device_id?`<button class=s onclick="ext('${l.code}')">تمديد</button>`:'')+`</td></tr>`}
  document.getElementById('lic').innerHTML=h+'</table>';
  let g='<table><tr><th>MAC</th><th>بداية التجربة</th><th>نهاية التجربة</th><th>الحالة</th><th></th></tr>';
- for(const x of DEV)g+=`<tr><td class=m>${mac(x.id)}</td><td>${d(x.created_at)}</td><td>${d(x.trial_end)}</td><td>${x.code?'<span class=ok>مفعل</span>':'تجربة'}</td><td><button class=s onclick="gmac.value='${mac(x.id)}';scrollTo(0,0)">تفعيل</button></td></tr>`;
+ for(const x of DEV.filter(x=>!LIC.some(l=>l.device_id==x.id&&!l.revoked&&(!l.expires_at||new Date(l.expires_at)>new Date()))))g+=`<tr><td class=m>${mac(x.id)}</td><td>${d(x.created_at)}</td><td>${d(x.trial_end)}</td><td>تجربة</td><td><button class=s onclick="gmac.value='${mac(x.id)}';scrollTo(0,0)">تفعيل</button></td></tr>`;
  document.getElementById('dev').innerHTML=g+'</table>';
  const names={trial_days:'أيام التجربة',contact_whatsapp:'رقم واتساب (بصيغة دولية بدون +)',buy_text:'نص زر الشراء',buy_msg:'رسالة الواتساب الجاهزة',plan_year_label:'اسم باقة السنة',plan_life_label:'اسم باقة مدى الحياة'};
  let s='';for(const k in names)s+=`<div>${names[k]}<br><input id="s_${k}" value="${(SET[k]||'').replace(/"/g,'&quot;')}"><button class=s onclick="sset('${k}')">حفظ</button></div>`;
