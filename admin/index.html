@@ -1,0 +1,53 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>إدارة التفعيل - الخرافي TV</title>
+<style>
+body{font-family:system-ui,sans-serif;background:#0E1630;color:#fff;margin:0;padding:12px}
+h2{color:#F5B82E;margin:16px 0 8px}.card{background:#1A2547;border-radius:10px;padding:12px;margin-bottom:12px}
+input,select,button,textarea{font-size:15px;padding:8px;border-radius:8px;border:1px solid #34406A;background:#0A1128;color:#fff;margin:3px}
+button{background:#F5B82E;color:#000;font-weight:bold;border:0;cursor:pointer}button.s{background:#34406A;color:#fff}button.r{background:#B3261E;color:#fff}
+table{width:100%;border-collapse:collapse;font-size:13px}td,th{border-bottom:1px solid #34406A;padding:5px;text-align:right;word-break:break-all}
+.ok{color:#7CE08A}.bad{color:#FF7A7A}.m{color:#9AA5C8;font-size:12px}pre{background:#0A1128;padding:8px;border-radius:8px;white-space:pre-wrap;user-select:all}
+</style></head><body>
+<h1>إدارة التفعيل - الخرافي TV</h1>
+<div class="card" id="login"><input id="pw" type="password" placeholder="باسورد الأدمن"><button onclick="login()">دخول</button><div id="lmsg" class="bad"></div></div>
+<div id="app" style="display:none">
+<div class="card"><h2>توليد أكواد</h2>
+<select id="plan"><option value="year">سنة</option><option value="life">مدى الحياة</option></select>
+<input id="cnt" type="number" value="1" min="1" max="200" style="width:70px"><input id="note" placeholder="ملاحظة (اسم العميل)">
+<button onclick="gen()">توليد</button><pre id="out" style="display:none"></pre></div>
+<div class="card"><h2>الأكواد</h2><input id="q" placeholder="بحث" oninput="render()"><button class="s" onclick="load()">تحديث</button><div id="lic"></div></div>
+<div class="card"><h2>الأجهزة (التجارب)</h2><div id="dev"></div></div>
+<div class="card"><h2>الإعدادات</h2><div id="set"></div></div>
+</div>
+<script>
+const URL_='https://wmqrthanbckjkrdddxdw.supabase.co',KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndtcXJ0aGFuYmNramtyZGRkeGR3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzOTQ4OTcsImV4cCI6MjExMTk3MDg5N30.c2fdzaLw2vTVHVe50xFNtYuiJbJoNUIU1J5yme4tBBo';let PW='',LIC=[],DEV=[],SET={};
+async function rpc(fn,b){const r=await fetch(URL_+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+KEY,'Content-Type':'application/json'},body:JSON.stringify(b)});
+ if(!r.ok){throw new Error(r.status==400?'غير مصرح أو خطأ':'خطأ '+r.status)}const t=await r.text();return t?JSON.parse(t):null}
+async function login(){PW=document.getElementById('pw').value;try{SET=await rpc('admin_get_settings',{pw:PW});sessionStorage.setItem('pw',PW);
+ document.getElementById('login').style.display='none';document.getElementById('app').style.display='block';await load()}catch(e){document.getElementById('lmsg').textContent='الباسورد غلط'}}
+function mac(i){return (i||'').slice(0,12).toUpperCase().match(/../g).join(':')}
+function d(x){return x?new Date(x).toLocaleString('ar-EG'):'-'}
+async function load(){LIC=await rpc('admin_list',{pw:PW});DEV=await rpc('admin_devices',{pw:PW});SET=await rpc('admin_get_settings',{pw:PW});render()}
+function render(){const q=(document.getElementById('q').value||'').toLowerCase();
+ let h='<table><tr><th>الكود</th><th>الباقة</th><th>الحالة</th><th>MAC</th><th>ينتهي</th><th></th></tr>';
+ for(const l of LIC){if(q&&!(l.code+' '+(l.note||'')+' '+(l.device_id?mac(l.device_id):'')).toLowerCase().includes(q))continue;
+  const exp=l.plan=='life'?'مدى الحياة':d(l.expires_at);const expired=l.expires_at&&new Date(l.expires_at)<new Date();
+  const st=l.revoked?'<span class=bad>ملغي</span>':(l.device_id?(expired?'<span class=bad>منتهي</span>':'<span class=ok>مفعل</span>'):'غير مستخدم');
+  h+=`<tr><td>${l.code}<div class=m>${l.note||''}</div></td><td>${l.plan=='year'?'سنة':'مدى الحياة'}</td><td>${st}</td><td class=m>${l.device_id?mac(l.device_id):'-'}</td><td>${exp}</td><td>`+
+  `<button class="${l.revoked?'s':'r'}" onclick="rev('${l.code}',${!l.revoked})">${l.revoked?'تفعيل':'إلغاء'}</button>`+
+  (l.device_id?`<button class=s onclick="unb('${l.code}')">فك الربط</button>`:'')+
+  (l.plan=='year'&&l.device_id?`<button class=s onclick="ext('${l.code}')">تمديد</button>`:'')+`</td></tr>`}
+ document.getElementById('lic').innerHTML=h+'</table>';
+ let g='<table><tr><th>MAC</th><th>بداية التجربة</th><th>نهاية التجربة</th><th>كود</th></tr>';
+ for(const x of DEV)g+=`<tr><td class=m>${x.id.slice(0,12)}…</td><td>${d(x.created_at)}</td><td>${d(x.trial_end)}</td><td>${x.code||'-'}</td></tr>`;
+ document.getElementById('dev').innerHTML=g+'</table>';
+ const names={trial_days:'أيام التجربة',contact_whatsapp:'رقم واتساب (بصيغة دولية بدون +)',buy_text:'نص زر الشراء',buy_msg:'رسالة الواتساب الجاهزة',plan_year_label:'اسم باقة السنة',plan_life_label:'اسم باقة مدى الحياة'};
+ let s='';for(const k in names)s+=`<div>${names[k]}<br><input id="s_${k}" value="${(SET[k]||'').replace(/"/g,'&quot;')}"><button class=s onclick="sset('${k}')">حفظ</button></div>`;
+ document.getElementById('set').innerHTML=s}
+async function gen(){try{const c=await rpc('admin_gen',{pw:PW,p_plan:plan.value,p_count:+cnt.value,p_note:note.value||null});
+ const o=document.getElementById('out');o.style.display='block';o.textContent=c.join('\n');await load()}catch(e){alert(e.message)}}
+async function rev(c,v){await rpc('admin_revoke',{pw:PW,p_code:c,p_revoked:v});load()}
+async function unb(c){if(confirm('فك ربط الكود من الجهاز؟'))await rpc('admin_unbind',{pw:PW,p_code:c});load()}
+async function ext(c){const n=prompt('عدد الأيام للتمديد','30');if(n)await rpc('admin_extend',{pw:PW,p_code:c,p_days:+n});load()}
+async function sset(k){await rpc('admin_set',{pw:PW,p_key:k,p_value:document.getElementById('s_'+k).value});alert('تم الحفظ')}
+</script></body></html>
