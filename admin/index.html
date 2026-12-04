@@ -11,6 +11,9 @@ table{width:100%;border-collapse:collapse;font-size:13px}td,th{border-bottom:1px
 <h1>إدارة التفعيل - الخرافي TV</h1>
 <div class="card" id="login"><input id="pw" type="password" placeholder="باسورد الأدمن"><button onclick="login()">دخول</button><div id="lmsg" class="bad"></div></div>
 <div id="app" style="display:none">
+<div class="card"><h2>تفعيل مباشر بالـ MAC</h2>
+<input id="gmac" placeholder="MAC مثال AA:BB:CC:DD:EE:FF" style="width:230px;direction:ltr"><select id="gplan"><option value="year">سنة</option><option value="life">مدى الحياة</option></select>
+<input id="gname" placeholder="اسم العميل (اختياري)"><button onclick="grant()">تفعيل</button><div id="gmsg" class="ok"></div></div>
 <div class="card"><h2>توليد أكواد</h2>
 <select id="plan"><option value="year">سنة</option><option value="life">مدى الحياة</option></select>
 <input id="cnt" type="number" value="1" min="1" max="200" style="width:70px"><input id="note" placeholder="ملاحظة (اسم العميل)">
@@ -38,14 +41,16 @@ function render(){const q=(document.getElementById('q').value||'').toLowerCase()
   (l.device_id?`<button class=s onclick="unb('${l.code}')">فك الربط</button>`:'')+
   (l.plan=='year'&&l.device_id?`<button class=s onclick="ext('${l.code}')">تمديد</button>`:'')+`</td></tr>`}
  document.getElementById('lic').innerHTML=h+'</table>';
- let g='<table><tr><th>MAC</th><th>بداية التجربة</th><th>نهاية التجربة</th><th>كود</th></tr>';
- for(const x of DEV)g+=`<tr><td class=m>${x.id.slice(0,12)}…</td><td>${d(x.created_at)}</td><td>${d(x.trial_end)}</td><td>${x.code||'-'}</td></tr>`;
+ let g='<table><tr><th>MAC</th><th>بداية التجربة</th><th>نهاية التجربة</th><th>كود</th><th></th></tr>';
+ for(const x of DEV)g+=`<tr><td class=m>${mac(x.id)}</td><td>${d(x.created_at)}</td><td>${d(x.trial_end)}</td><td>${x.code||'-'}</td><td><button class=s onclick="gmac.value='${mac(x.id)}';scrollTo(0,0)">تفعيل</button></td></tr>`;
  document.getElementById('dev').innerHTML=g+'</table>';
  const names={trial_days:'أيام التجربة',contact_whatsapp:'رقم واتساب (بصيغة دولية بدون +)',buy_text:'نص زر الشراء',buy_msg:'رسالة الواتساب الجاهزة',plan_year_label:'اسم باقة السنة',plan_life_label:'اسم باقة مدى الحياة'};
  let s='';for(const k in names)s+=`<div>${names[k]}<br><input id="s_${k}" value="${(SET[k]||'').replace(/"/g,'&quot;')}"><button class=s onclick="sset('${k}')">حفظ</button></div>`;
  document.getElementById('set').innerHTML=s}
 async function gen(){try{const c=await rpc('admin_gen',{pw:PW,p_plan:plan.value,p_count:+cnt.value,p_note:note.value||null});
  const o=document.getElementById('out');o.style.display='block';o.textContent=c.join('\n');await load()}catch(e){alert(e.message)}}
+async function grant(){try{const r=await rpc('admin_grant',{pw:PW,p_mac:gmac.value,p_plan:gplan.value,p_name:gname.value||null});
+ gmsg.textContent=r.bound?'تم التفعيل. العميل يضغط تحديث في البرنامج.':'تم الحفظ. يتفعل أول ما العميل يفتح البرنامج ويضغط تحديث.';gmac.value='';gname.value='';await load()}catch(e){gmsg.textContent='';alert('MAC غير صحيح أو خطأ')}}
 async function rev(c,v){await rpc('admin_revoke',{pw:PW,p_code:c,p_revoked:v});load()}
 async function unb(c){if(confirm('فك ربط الكود من الجهاز؟'))await rpc('admin_unbind',{pw:PW,p_code:c});load()}
 async function ext(c){const n=prompt('عدد الأيام للتمديد','30');if(n)await rpc('admin_extend',{pw:PW,p_code:c,p_days:+n});load()}
