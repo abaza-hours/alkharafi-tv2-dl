@@ -40,7 +40,7 @@ function annShow(){const p=document.getElementById('ann_prev'),c=document.getEle
  if(ANN_IMG){p.src=ANN_IMG;p.style.display='block';c.style.display='inline-block';i.className='m';i.textContent='الصورة الحالية محفوظة.'}
  else{p.style.display='none';p.src='';c.style.display='none';i.className='m';i.textContent=''}}
 function annClear(){ANN_IMG='';annShow();document.getElementById('ann_info').className='m';document.getElementById('ann_info').textContent='الصورة هتتشال عند الحفظ.'}
-function annSize(b){return (b/1048576).toFixed(1)+' ميجا'}
+function annSize(b){return b<1048576?Math.max(1,Math.round(b/1024))+' كيلو':(b/1048576).toFixed(1)+' ميجا'}
 function annShrink(file){
  return new Promise((res,rej)=>{const img=new Image(),u=URL.createObjectURL(file);
   img.onload=()=>{try{const mw=1280,mh=1280;let w=img.naturalWidth,h=img.naturalHeight;
