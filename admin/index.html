@@ -19,7 +19,15 @@ table{width:100%;border-collapse:collapse;font-size:13px}td,th{border-bottom:1px
 <div class="card"><h2>إعلان يظهر عند فتح التطبيق</h2>
 <label class="m"><input type="checkbox" id="ann_on" style="width:auto"> تشغيل الإعلان</label>
 <div>النص<textarea id="ann_text" rows="3" style="width:100%;box-sizing:border-box"></textarea></div>
-<div>رابط صورة (اختياري)<input id="ann_image" style="width:100%;box-sizing:border-box" placeholder="https://..."></div>
+<div>صورة الإعلان (اختياري)
+<div id="ann_drop" style="border:2px dashed #34406A;border-radius:10px;padding:12px;text-align:center;cursor:pointer;margin-top:4px">
+<input type="file" id="ann_file" accept="image/*" style="display:none">
+<div id="ann_pick" class="m">اضغط لاختيار صورة من الجهاز، أو اسحب الصورة وأفلتها هنا</div>
+<img id="ann_prev" style="max-width:100%;max-height:190px;border-radius:8px;margin-top:8px;display:none">
+<div id="ann_info" class="m"></div>
+</div>
+<button class="s" id="ann_clear" onclick="annClear()" style="display:none">إزالة الصورة</button>
+</div>
 <div>وقت الظهور <select id="ann_mode"><option value="daily">مرة في اليوم</option><option value="always">كل مرة يفتح التطبيق</option></select></div>
 <button onclick="saveAnn()">حفظ الإعلان</button><span id="annmsg" class="ok"></span>
 <div class="m">الصورة تظهر فوق النص. لو النص والصورة فاضيين الإعلان ما يظهرش. أي تعديل هنا يظهر للعميل من أول فتحة بعد كده.</div>
@@ -27,6 +35,44 @@ table{width:100%;border-collapse:collapse;font-size:13px}td,th{border-bottom:1px
 <div class="card"><h2>الإعدادات</h2><div id="set"></div></div>
 </div>
 <script>
+let ANN_IMG='';
+function annShow(){const p=document.getElementById('ann_prev'),c=document.getElementById('ann_clear'),i=document.getElementById('ann_info');
+ if(ANN_IMG){p.src=ANN_IMG;p.style.display='block';c.style.display='inline-block';i.className='m';i.textContent='الصورة الحالية محفوظة.'}
+ else{p.style.display='none';p.src='';c.style.display='none';i.className='m';i.textContent=''}}
+function annClear(){ANN_IMG='';annShow();document.getElementById('ann_info').className='m';document.getElementById('ann_info').textContent='الصورة هتتشال عند الحفظ.'}
+function annSize(b){return (b/1048576).toFixed(1)+' ميجا'}
+function annShrink(file){
+ return new Promise((res,rej)=>{const img=new Image(),u=URL.createObjectURL(file);
+  img.onload=()=>{try{const mw=1280,mh=1280;let w=img.naturalWidth,h=img.naturalHeight;
+    const k=Math.min(1,mw/w,mh/h);w=Math.max(1,Math.round(w*k));h=Math.max(1,Math.round(h*k));
+    const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(img,0,0,w,h);
+    c.toBlob(b=>{URL.revokeObjectURL(u);b?res(b):rej(new Error('blob'))},'image/jpeg',0.85)}catch(e){URL.revokeObjectURL(u);rej(e)}};
+  img.onerror=()=>{URL.revokeObjectURL(u);rej(new Error('img'))};img.src=u})}
+async function annHandle(file){
+ const i=document.getElementById('ann_info');
+ if(!file){return}
+ if(!file.type||file.type.indexOf('image/')!==0){i.className='bad';i.textContent='الملف ده مش صورة. اختر صورة JPG أو PNG أو WEBP.';return}
+ if(file.size>25*1048576){i.className='bad';i.textContent='الصورة كبيرة أوي ('+annSize(file.size)+'). الحد الأقصى 25 ميجا.';return}
+ i.className='m';i.textContent='جاري تجهيز الصورة...';
+ let blob;try{blob=await annShrink(file)}catch(e){i.className='bad';i.textContent='مش قادر أقرأ الصورة دي. جرب صورة تانية بصيغة JPG أو PNG.';return}
+ if(blob.size>2*1048576){i.className='bad';i.textContent='الصورة لسه كبيرة بعد التصغير ('+annSize(blob.size)+'). جرب صورة أصغر.';return}
+ const name='ann_'+Date.now()+'.jpg';
+ i.textContent='جاري رفع الصورة...';
+ try{
+  const r=await fetch(URL_+'/storage/v1/object/ann/'+name,{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+KEY,'Content-Type':'image/jpeg','x-upsert':'true'},body:blob});
+  if(!r.ok){i.className='bad';i.textContent='فشل رفع الصورة (HTTP '+r.status+'). جرب تاني.';return}
+ }catch(e){i.className='bad';i.textContent='فشل الرفع: تأكد من الاتصال وجرب تاني.';return}
+ ANN_IMG=URL_+'/storage/v1/object/public/ann/'+name;
+ annShow();i.className='ok';i.textContent='تم رفع الصورة ('+annSize(blob.size)+'). اضغط «حفظ الإعلان» عشان تظهر في التطبيق.'}
+document.addEventListener('DOMContentLoaded',()=>{
+ const d=document.getElementById('ann_drop'),f=document.getElementById('ann_file');
+ if(!d)return;
+ d.onclick=e=>{if(e.target.id!=='ann_file')f.click()};
+ f.onchange=e=>{const x=e.target.files&&e.target.files[0];if(x)annHandle(x)};
+ ['dragenter','dragover'].forEach(t=>d.addEventListener(t,e=>{e.preventDefault();d.style.borderColor='#F5B82E'}));
+ ['dragleave','drop'].forEach(t=>d.addEventListener(t,e=>{e.preventDefault();d.style.borderColor='#34406A'}));
+ d.addEventListener('drop',e=>{const x=e.dataTransfer&&e.dataTransfer.files&&e.dataTransfer.files[0];if(x)annHandle(x)});
+});
 const URL_='https://wmqrthanbckjkrdddxdw.supabase.co',KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndtcXJ0aGFuYmNramtyZGRkeGR3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzOTQ4OTcsImV4cCI6MjExMTk3MDg5N30.c2fdzaLw2vTVHVe50xFNtYuiJbJoNUIU1J5yme4tBBo';let PW='',LIC=[],DEV=[],SET={};
 async function rpc(fn,b){const r=await fetch(URL_+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+KEY,'Content-Type':'application/json'},body:JSON.stringify(b)});
  if(!r.ok){throw new Error(r.status==400?'غير مصرح أو خطأ':'خطأ '+r.status)}const t=await r.text();return t?JSON.parse(t):null}
@@ -53,14 +99,15 @@ function render(){const q=(document.getElementById('q').value||'').toLowerCase()
  document.getElementById('set').innerHTML=s;
  document.getElementById('ann_on').checked=(SET['ann_on']||'0')==='1';
  document.getElementById('ann_text').value=SET['ann_text']||'';
- document.getElementById('ann_image').value=SET['ann_image']||'';
+ ANN_IMG=SET['ann_image']||'';
+ annShow();
  document.getElementById('ann_mode').value=SET['ann_mode']||'daily'}
 async function saveAnn(){
  const m=document.getElementById('annmsg');m.className='m';m.textContent='...جارٍ الحفظ';
  try{
   const kv=[['ann_on',document.getElementById('ann_on').checked?'1':'0'],
             ['ann_text',document.getElementById('ann_text').value],
-            ['ann_image',document.getElementById('ann_image').value.trim()],
+            ['ann_image',ANN_IMG],
             ['ann_mode',document.getElementById('ann_mode').value],
             ['ann_id',String(Date.now())]];
   for(const [k,v] of kv){await rpc('admin_set',{pw:PW,p_key:k,p_value:v})}
